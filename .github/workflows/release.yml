@@ -1,6 +1,6 @@
 name: Release
 
-# Push a tag like v1.2.0 and this builds PinterestDownloader-v1.2.0.zip and publishes a
+# Push a tag like v1.2.0 and this builds PinDrop-v1.2.0.zip and publishes a
 # GitHub Release. Installed panels see it on next open and offer the update.
 on:
   push:
@@ -19,16 +19,16 @@ jobs:
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-          sed -i -E "s/ExtensionBundleVersion=\"[^\"]+\"/ExtensionBundleVersion=\"$VERSION\"/; s/(<Extension Id=\"com.pinterestdl.panel.main\" Version=)\"[^\"]+\"/\1\"$VERSION\"/" CSXS/manifest.xml
+          sed -i -E "s/ExtensionBundleVersion=\"[^\"]+\"/ExtensionBundleVersion=\"$VERSION\"/; s/(<Extension Id=\"com.pindrop.panel.main\" Version=)\"[^\"]+\"/\1\"$VERSION\"/" CSXS/manifest.xml
           grep -q "ExtensionBundleVersion=\"$VERSION\"" CSXS/manifest.xml
           printf '{\n  "githubRepo": "%s"\n}\n' "$GITHUB_REPOSITORY" > config.json
 
       - name: Build zip
         run: |
-          mkdir -p dist stage/PinterestDownloader
-          cp -r CSXS client host node config.json .debug install.bat uninstall.bat README.md stage/PinterestDownloader/
-          [ -d bin ] && cp -r bin stage/PinterestDownloader/ || true
-          (cd stage && zip -qr "../dist/PinterestDownloader-v$VERSION.zip" PinterestDownloader)
+          mkdir -p dist stage/PinDrop
+          cp -r CSXS client host node config.json .debug install.bat uninstall.bat README.md stage/PinDrop/
+          [ -d bin ] && cp -r bin stage/PinDrop/ || true
+          (cd stage && zip -qr "../dist/PinDrop-v$VERSION.zip" PinDrop)
 
       - name: Publish release
         env:

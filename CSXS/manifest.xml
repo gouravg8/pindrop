@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Version is stamped from the git tag by .github/workflows/release.yml -->
-<ExtensionManifest Version="7.0" ExtensionBundleId="com.pinterestdl.panel" ExtensionBundleVersion="1.0.0"
-  ExtensionBundleName="Pinterest Downloader" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<ExtensionManifest Version="7.0" ExtensionBundleId="com.pindrop.panel" ExtensionBundleVersion="1.0.0"
+  ExtensionBundleName="PinDrop" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
   <ExtensionList>
-    <Extension Id="com.pinterestdl.panel.main" Version="1.0.0" />
+    <Extension Id="com.pindrop.panel.main" Version="1.0.0" />
   </ExtensionList>
   <ExecutionEnvironment>
     <HostList>
@@ -18,7 +18,7 @@
     </RequiredRuntimeList>
   </ExecutionEnvironment>
   <DispatchInfoList>
-    <Extension Id="com.pinterestdl.panel.main">
+    <Extension Id="com.pindrop.panel.main">
       <DispatchInfo>
         <Resources>
           <MainPath>./client/index.html</MainPath>
@@ -34,7 +34,7 @@
         </Lifecycle>
         <UI>
           <Type>Panel</Type>
-          <Menu>Pinterest Downloader</Menu>
+          <Menu>PinDrop</Menu>
           <Geometry>
             <Size><Height>720</Height><Width>380</Width></Size>
             <MinSize><Height>300</Height><Width>240</Width></MinSize>

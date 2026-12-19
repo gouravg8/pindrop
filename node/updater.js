@@ -1,5 +1,5 @@
 'use strict';
-// Self-update from GitHub Releases. Each release carries PinterestDownloader-vX.Y.Z.zip
+// Self-update from GitHub Releases. Each release carries PinDrop-vX.Y.Z.zip
 // (built by .github/workflows/release.yml). Installing = unzip over the extension folder.
 const fs = require('fs');
 const os = require('os');
@@ -38,7 +38,7 @@ async function check(extRoot) {
     Accept: 'application/vnd.github+json',
   });
   const assets = rel.assets || [];
-  const asset = assets.find(function (a) { return /^PinterestDownloader.*\.zip$/i.test(a.name); }) ||
+  const asset = assets.find(function (a) { return /^PinDrop.*\.zip$/i.test(a.name); }) ||
     assets.find(function (a) { return /\.zip$/i.test(a.name); });
   const current = installedVersion(extRoot);
   const latest = String(rel.tag_name || '').replace(/^v/, '');

@@ -1,16 +1,16 @@
 'use strict';
-// Settings live in %APPDATA%\PinterestDownloader\settings.json, outside the extension
+// Settings live in %APPDATA%\PinDrop\settings.json, outside the extension
 // folder, so updates (which overwrite the extension folder) never reset them.
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
 const appData = process.env.APPDATA || path.join(os.homedir(), '.config');
-const DIR = path.join(appData, 'PinterestDownloader');
+const DIR = path.join(appData, 'PinDrop');
 const FILE = path.join(DIR, 'settings.json');
 
 const DEFAULTS = {
-  downloadDir: path.join(os.homedir(), 'Downloads', 'PinterestDownloader'),
+  downloadDir: path.join(os.homedir(), 'Downloads', 'PinDrop'),
   placeMode: 'insert', // 'insert' (ripple) or 'overwrite' at the playhead
   binName: 'Pinterest',
   prefetchOnHover: true,

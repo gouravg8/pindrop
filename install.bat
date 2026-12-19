@@ -1,12 +1,12 @@
 @echo off
 setlocal
-title Pinterest Downloader - Install
-set "EXT_ID=com.pinterestdl.panel"
+title PinDrop - Install
+set "EXT_ID=com.pindrop.panel"
 set "DEST=%APPDATA%\Adobe\CEP\extensions\%EXT_ID%"
 set "SRC=%~dp0"
 
 echo.
-echo  Installing Pinterest Downloader for Premiere Pro...
+echo  Installing PinDrop for Premiere Pro...
 echo.
 
 rem Allow unsigned (personal) extensions for Premiere 2022-2026 (CEP 11, 12, 13).
@@ -25,6 +25,6 @@ if %ERRORLEVEL% GEQ 8 (
 echo  Done. Installed to:
 echo    %DEST%
 echo.
-echo  Restart Premiere Pro, then open:  Window ^> Extensions ^> Pinterest Downloader
+echo  Restart Premiere Pro, then open:  Window ^> Extensions ^> PinDrop
 echo.
 pause
