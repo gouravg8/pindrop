@@ -1,4 +1,26 @@
+# Build output (release zips are built by GitHub Actions)
 dist/
 stage/
+*.zip
+*.zxp
+
+# Dependencies and large binaries
 node_modules/
 bin/
+
+# Partial downloads and logs
+*.part
+*.part.mp4
+*.log
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+
+# Secrets (signing certificates, tokens)
+.env
+*.p12
