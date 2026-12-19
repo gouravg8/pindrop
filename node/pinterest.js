@@ -23,6 +23,31 @@ function basename(url) {
   return url.split('?')[0].split('/').pop().replace(/\.[a-z0-9]+$/i, '');
 }
 
+// Who to credit. native_creator is the uploader when Pinterest knows it; otherwise the
+// pinner (often a re-poster). p.link, when present, points at the original post.
+function creditOf(p) {
+  const person = p.native_creator || p.pinner || null;
+  let source = typeof p.link === 'string' && /^https?:\/\//.test(p.link) ? p.link : null;
+  if (source && /(^|\.)pinterest\.[a-z.]+\//i.test(source.replace(/^https?:\/\//, ''))) source = null;
+  const username = person && person.username ? person.username : null;
+  return {
+    name: person ? (person.full_name || person.username || '').trim() : '',
+    username: username,
+    profileUrl: username ? 'https://www.pinterest.com/' + encodeURIComponent(username) + '/' : null,
+    source: source,
+  };
+}
+
+// One line, ready to paste into a video description.
+function creditText(c) {
+  const parts = [];
+  if (c.name || c.profileUrl) {
+    parts.push('Credit: ' + [c.name, c.profileUrl].filter(Boolean).join(' – '));
+  }
+  if (c.source) parts.push('Original: ' + c.source);
+  return parts.length ? parts.join(' | ') : 'Credit: Pinterest (creator unknown)';
+}
+
 function normalize(p) {
   if (!p || p.type !== 'pin' || !p.images) return null;
   const img = p.images;
@@ -71,6 +96,7 @@ function normalize(p) {
     color: p.dominant_color || '#333',
     aspect: img['236x'] && img['236x'].width ? img['236x'].height / img['236x'].width : ratio,
     orientation: orientation,
+    credit: creditOf(p),
     image: orig,
     video: video,
     // Stable file key: the media hash, so the same pin is never downloaded twice.
@@ -126,4 +152,4 @@ async function search(query, type, bookmark, orientation) {
   return { pins: pins, bookmark: next, scanned: raw.length };
 }
 
-module.exports = { search: search, normalize: normalize };
+module.exports = { search: search, normalize: normalize, creditText: creditText };

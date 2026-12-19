@@ -95,20 +95,25 @@ main::-webkit-scrollbar-thumb { background: #444; border-radius: 4px; }
   background: rgba(0, 0, 0, .7); border-radius: 3px; font-size: 10px; color: #fff;
 }
 .title {
-  position: absolute; left: 0; right: 0; top: 0; padding: 6px 30px 14px 6px;
+  position: absolute; left: 0; right: 0; top: 0; padding: 6px 58px 14px 6px;
   background: linear-gradient(rgba(0,0,0,.65), transparent); color: #fff; font-size: 11px;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0; transition: opacity .12s;
 }
 .card:hover .title { opacity: 1; }
 
-.add {
-  position: absolute; right: 5px; top: 5px; width: 22px; height: 22px; display: grid; place-items: center;
-  background: rgba(0,0,0,.7); border: none; border-radius: 50%; color: #fff; cursor: pointer;
+.actions-top {
+  position: absolute; right: 5px; top: 5px; display: flex; gap: 4px;
   opacity: 0; transition: opacity .12s;
 }
-.add svg { width: 12px; height: 12px; stroke-width: 2; }
-.card:hover .add { opacity: 1; }
-.add:hover { background: var(--accent); }
+.card:hover .actions-top { opacity: 1; }
+.act {
+  width: 22px; height: 22px; display: grid; place-items: center; padding: 0;
+  background: rgba(0,0,0,.7); border: none; border-radius: 50%; color: #fff; cursor: pointer;
+}
+.act svg { width: 12px; height: 12px; stroke-width: 2; }
+.act.copy svg { stroke-width: 1.5; }
+.act:hover { background: var(--accent); }
+.act.done, .act.done:hover { background: var(--ok); }
 
 /* Download state, bottom right of each card */
 .state {

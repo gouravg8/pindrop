@@ -4,6 +4,7 @@ A Premiere Pro panel (Windows, Premiere 2022 and later, built for 2025 and 2026)
 
 - **Search** with All, Videos or Images filters and infinite scroll. Videos preview when you hover.
 - **Filter by shape**: Any, Horizontal or Vertical, combined with the media type (for example, horizontal videos only). Horizontal quietly adds "horizontal" to the search, because about 9 in 10 Pinterest results are vertical. Both filters keep only results with the exact shape.
+- **Copy credit**: a copy button on each result copies a one-line credit, ready to paste into a description: `Credit: <name> – <pinterest profile> | Original: <source link>`. The "Original" link is included when Pinterest knows where the post came from (for example an Instagram reel), and it's usually the better link to credit, because the pinner is often just re-posting.
 - **Hover** a result and it starts downloading. A ring shows progress, and ✓ means the file is ready.
 - **Drag** a ready result onto the timeline. Or click **+** (or double-click) to download it and insert it at the playhead on the targeted video track, in a `Pinterest` bin.
 - **Files** go to `Downloads\PinterestDownloader\` as `pin_<hash>.mp4/.jpg`. A pin is never downloaded twice. Settings → **Clear downloads** removes only these `pin_*` files.

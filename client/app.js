@@ -37,6 +37,23 @@
     return m + ':' + (r < 10 ? '0' : '') + r;
   }
 
+  // CEP's browser doesn't always allow navigator.clipboard on file:// pages; execCommand does.
+  function copyText(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) {}
+    ta.remove();
+    if (ok) return Promise.resolve();
+    if (navigator.clipboard) return navigator.clipboard.writeText(text);
+    return Promise.reject(new Error('Clipboard not available'));
+  }
+
   function saveSettings() { settingsStore.save(settings); refreshStatus(); }
 
   function refreshStatus() {
@@ -150,6 +167,8 @@
   // ---------- cards ----------
   var ICONS = {
     plus: '<svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg>',
+    copy: '<svg viewBox="0 0 16 16"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5V4A1.5 1.5 0 0 0 9 2.5H4A1.5 1.5 0 0 0 2.5 4v5A1.5 1.5 0 0 0 4 10.5h1.5"/></svg>',
+    tick: '<svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg>',
     state: '<svg class="ring" viewBox="0 0 20 20"><circle class="track" cx="10" cy="10" r="8"/><circle class="bar" cx="10" cy="10" r="8"/></svg>' +
       '<svg class="tick" viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg>' +
       '<svg class="bang" viewBox="0 0 16 16"><path d="M8 3.5v6M8 12.5v.01"/></svg>',
@@ -184,11 +203,36 @@
       card.appendChild(b);
     }
 
+    var actions = document.createElement('div');
+    actions.className = 'actions-top';
+    var creditLine = pinterest.creditText(pin.credit);
+    var copy = document.createElement('button');
+    copy.className = 'act copy';
+    copy.title = 'Copy credit\n' + creditLine;
+    copy.setAttribute('aria-label', 'Copy credit');
+    copy.innerHTML = ICONS.copy;
     var add = document.createElement('button');
-    add.className = 'add';
+    add.className = 'act add';
     add.title = 'Download and add at playhead';
+    add.setAttribute('aria-label', 'Add at playhead');
     add.innerHTML = ICONS.plus;
-    card.appendChild(add);
+    actions.appendChild(copy);
+    actions.appendChild(add);
+    card.appendChild(actions);
+
+    var copyTimer = null;
+    copy.addEventListener('click', function (e) {
+      e.stopPropagation();
+      copyText(creditLine).then(function () {
+        copy.innerHTML = ICONS.tick;
+        copy.classList.add('done');
+        clearTimeout(copyTimer);
+        copyTimer = setTimeout(function () { copy.innerHTML = ICONS.copy; copy.classList.remove('done'); }, 1500);
+        toast('Copied · ' + creditLine, 'ok', 2500);
+      }, function () { toast('Could not copy. Credit: ' + creditLine, 'error', 8000); });
+    });
+    copy.addEventListener('dblclick', function (e) { e.stopPropagation(); });
+    add.addEventListener('dblclick', function (e) { e.stopPropagation(); });
 
     var st = document.createElement('div');
     st.className = 'state';
