@@ -5,6 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const { spawn, execFileSync } = require('child_process');
 const http = require('./http');
+const cmaf = require('./cmaf');
 
 const PREFIX = 'pin_';
 const MAX_PARALLEL = 3;
@@ -55,7 +56,7 @@ function createDownloader(getSettings, extRoot) {
     const bin = findFfmpeg();
     if (!bin) {
       return Promise.reject(new Error(
-        'This video is stream-only. Install ffmpeg (or set its path in Settings) to download it.'));
+        'Could not download this video. Installing ffmpeg (Settings) may help.'));
     }
     const part = dest + '.part.mp4';
     return new Promise(function (resolve, reject) {
@@ -95,6 +96,7 @@ function createDownloader(getSettings, extRoot) {
         return http.download(pin.image.replace('/originals/', '/736x/'), dest, report);
       }
     }
+    // 1) A direct MP4, when Pinterest has one (about 1 in 3 videos).
     let lastErr = null;
     const mp4s = pin.video.mp4 || [];
     for (let i = 0; i < mp4s.length; i++) {
@@ -104,8 +106,20 @@ function createDownloader(getSettings, extRoot) {
         lastErr = e;
       }
     }
-    if (pin.video.hls) return ffmpegHls(pin.video.hls, dest, pin.video.duration, onProgress);
-    throw lastErr || new Error('No downloadable video found for this pin');
+    if (!pin.video.hls) throw lastErr || new Error('No downloadable video found for this pin');
+    // 2) The stream, rebuilt into a normal MP4 in JavaScript (no ffmpeg needed).
+    try {
+      const mp4 = await cmaf.downloadHls(pin.video.hls, onProgress);
+      const part = dest + '.part';
+      fs.writeFileSync(part, mp4);
+      fs.renameSync(part, dest);
+      return dest;
+    } catch (e) {
+      lastErr = e;
+    }
+    // 3) Last resort: ffmpeg, only if the user has it.
+    if (findFfmpeg()) return ffmpegHls(pin.video.hls, dest, pin.video.duration, onProgress);
+    throw new Error('Could not download this video: ' + lastErr.message);
   }
 
   function pump() {

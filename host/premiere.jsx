@@ -50,6 +50,18 @@ PDL._targetVideoTrack = function (seq) {
   return seq.videoTracks[0];
 };
 
+PDL.videoClipCount = function () {
+  try {
+    var seq = app.project && app.project.activeSequence;
+    if (!seq) return 'ERR|No sequence';
+    var n = 0;
+    for (var i = 0; i < seq.videoTracks.numTracks; i++) n += seq.videoTracks[i].clips.numItems;
+    return 'OK|' + n;
+  } catch (e) {
+    return 'ERR|' + e.toString();
+  }
+};
+
 // Imports mediaPath into the bin (reusing it if already imported) and, when place is
 // true, inserts or overwrites it at the playhead on the targeted video track.
 PDL.importAndPlace = function (mediaPath, binName, mode, place) {
@@ -58,7 +70,8 @@ PDL.importAndPlace = function (mediaPath, binName, mode, place) {
     if (!proj) return 'ERR|Open a project first';
     var item = PDL._findByPath(proj.rootItem, mediaPath);
     if (!item) {
-      var bin = PDL._bin(binName || 'Pinterest');
+      // No bin name: import into the project root, like dragging a file in from Explorer.
+      var bin = binName ? PDL._bin(binName) : proj.rootItem;
       proj.importFiles([mediaPath], true, bin, false);
       item = PDL._findByPath(bin, mediaPath) || PDL._findByPath(proj.rootItem, mediaPath);
     }

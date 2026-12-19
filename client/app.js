@@ -37,6 +37,26 @@
     return m + ':' + (r < 10 ? '0' : '') + r;
   }
 
+  // Number of clips on the active sequence's video tracks, or null if unknown.
+  function clipCount() {
+    return Host.evalScript('PDL.videoClipCount()').then(function (r) {
+      return r.indexOf('OK|') === 0 ? parseInt(r.slice(3), 10) : null;
+    });
+  }
+
+  function placeInPremiere(file) {
+    return Host.evalScript('PDL.importAndPlace(' + JSON.stringify(file) + ',' +
+      JSON.stringify(settings.binName || '') + ',' + JSON.stringify(settings.placeMode) + ',true)');
+  }
+
+  // dragend reports where the drop happened, relative to this panel.
+  function droppedOutside(e) {
+    var x = e.clientX;
+    var y = e.clientY;
+    if (x === 0 && y === 0) return e.screenX !== 0 || e.screenY !== 0;
+    return x < 0 || y < 0 || x > window.innerWidth || y > window.innerHeight;
+  }
+
   // CEP's browser doesn't always allow navigator.clipboard on file:// pages; execCommand does.
   function copyText(text) {
     var ta = document.createElement('textarea');
@@ -238,19 +258,31 @@
     st.className = 'state';
     st.innerHTML = ICONS.state;
     card.appendChild(st);
-    var bar = st.querySelector('.bar');
+
+    // Full-card overlay while downloading: big ring + percentage.
+    var busy = document.createElement('div');
+    busy.className = 'busy';
+    busy.innerHTML = '<svg class="big-ring" viewBox="0 0 40 40"><circle class="track" cx="20" cy="20" r="16"/>' +
+      '<circle class="bar" cx="20" cy="20" r="16"/></svg><span class="pct"></span><span class="what">Downloading</span>';
+    card.appendChild(busy);
+    var bar = busy.querySelector('.bar');
+    var pct = busy.querySelector('.pct');
+    var what = busy.querySelector('.what');
 
     var localPath = downloader.existing(pin);
     if (localPath) card.classList.add('ready');
 
+    var RING = 100.53; // circumference of r=16
     function setProgress(f) {
-      if (!f) { card.classList.add('indeterminate'); return; }
+      if (!f) { card.classList.add('indeterminate'); pct.textContent = ''; return; }
       card.classList.remove('indeterminate');
-      bar.style.strokeDashoffset = String(50.27 * (1 - f));
+      bar.style.strokeDashoffset = String(RING * (1 - f));
+      pct.textContent = Math.round(f * 100) + '%';
     }
 
-    function fetchFile() {
+    function fetchFile(label) {
       if (localPath) return Promise.resolve(localPath);
+      what.textContent = label || 'Downloading';
       card.classList.remove('error');
       card.classList.add('loading');
       return downloader.ensure(pin, setProgress).then(function (p) {
@@ -293,35 +325,52 @@
       if (preview) { preview.pause(); preview.removeAttribute('src'); preview.remove(); preview = null; }
     });
 
-    // Drag out to Premiere: the file must already exist when the drag starts.
+    // Drag to Premiere.
+    // - File already downloaded: hand Premiere the real file, so it lands exactly where you
+    //   drop it and goes into the project like any file dragged from Explorer.
+    // - Not downloaded yet: Premiere can't accept a file that doesn't exist, so the card shows
+    //   the download, then the clip is imported and placed at the playhead.
+    // If Premiere ignores the drop (some versions do), the same playhead fallback kicks in.
+    var drag = null;
     card.addEventListener('dragstart', function (e) {
-      if (!localPath) {
-        e.preventDefault();
-        if (!card.classList.contains('loading')) {
-          toast('Downloading… drag again once the ✓ appears.');
-          fetchFile().catch(function (err) { toast(err.message, 'error', 6000); });
-        }
-        return;
-      }
-      var winPath = localPath;
+      clearTimeout(hoverTimer);
       e.dataTransfer.effectAllowed = 'copy';
-      e.dataTransfer.setData('com.adobe.cep.dnd.file.0', winPath);
-      e.dataTransfer.setData('text/uri-list', 'file:///' + winPath.replace(/\\/g, '/'));
       e.dataTransfer.setDragImage(img, 20, 20);
+      drag = { ready: !!localPath, before: clipCount() };
+      if (localPath) {
+        e.dataTransfer.setData('com.adobe.cep.dnd.file.0', localPath);
+        e.dataTransfer.setData('text/uri-list', 'file:///' + localPath.replace(/\\/g, '/'));
+      } else {
+        e.dataTransfer.setData('text/plain', pin.title || 'PinDrop clip');
+        fetchFile().catch(function () {});
+      }
     });
 
-    function addToTimeline() {
-      fetchFile().then(function (p) {
-        return Host.evalScript('PDL.importAndPlace(' + JSON.stringify(p) + ',' +
-          JSON.stringify(settings.binName || 'Pinterest') + ',' + JSON.stringify(settings.placeMode) + ',true)');
+    card.addEventListener('dragend', function (e) {
+      var d = drag;
+      drag = null;
+      if (!d || !droppedOutside(e)) return;
+      if (d.ready && e.dataTransfer.dropEffect === 'copy') return; // Premiere took the file
+      setTimeout(function () {
+        Promise.all([d.before, clipCount()]).then(function (n) {
+          // A clip appeared on the timeline: Premiere handled the drop itself.
+          if (d.ready && n[0] !== null && n[1] !== null && n[1] > n[0]) return;
+          addToTimeline('Adding to timeline');
+        });
+      }, d.ready ? 1200 : 0);
+    });
+
+    function addToTimeline(label) {
+      fetchFile(label).then(function (p) {
+        return placeInPremiere(p);
       }).then(function (res) {
-        if (res.indexOf('OK') === 0) toast('Added to timeline', 'ok', 1800);
+        if (res.indexOf('OK') === 0) toast('Added to timeline at the playhead', 'ok', 1800);
         else toast(res.replace(/^ERR\|/, '') || 'Premiere did not respond', 'error', 6000);
       }).catch(function (e) { toast(e.message, 'error', 6000); });
     }
 
     add.addEventListener('click', function (e) { e.stopPropagation(); addToTimeline(); });
-    card.addEventListener('dblclick', addToTimeline);
+    card.addEventListener('dblclick', function () { addToTimeline(); });
     return card;
   }
 
@@ -349,7 +398,7 @@
       if (picked) { settings.downloadDir = picked; $('setDir').value = picked; saveSettings(); }
     };
     $('setMode').onchange = function () { settings.placeMode = this.value; saveSettings(); };
-    $('setBin').onchange = function () { settings.binName = this.value.trim() || 'Pinterest'; saveSettings(); };
+    $('setBin').onchange = function () { settings.binName = this.value.trim(); saveSettings(); };
     $('setPrefetch').onchange = function () { settings.prefetchOnHover = this.checked; saveSettings(); };
     $('setFfmpeg').onchange = function () { settings.ffmpegPath = this.value.trim(); saveSettings(); };
     $('clearBtn').onclick = function () {

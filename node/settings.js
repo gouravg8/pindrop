@@ -12,7 +12,7 @@ const FILE = path.join(DIR, 'settings.json');
 const DEFAULTS = {
   downloadDir: path.join(os.homedir(), 'Downloads', 'PinDrop'),
   placeMode: 'insert', // 'insert' (ripple) or 'overwrite' at the playhead
-  binName: 'Pinterest',
+  binName: '', // empty = project root, like files dragged in from Explorer
   prefetchOnHover: true,
   ffmpegPath: '', // optional; only needed for videos without a direct MP4
   skippedVersion: '',
@@ -21,11 +21,11 @@ const DEFAULTS = {
 };
 
 function load() {
-  try {
-    return Object.assign({}, DEFAULTS, JSON.parse(fs.readFileSync(FILE, 'utf8')));
-  } catch (e) {
-    return Object.assign({}, DEFAULTS);
-  }
+  let saved = {};
+  try { saved = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch (e) {}
+  // v1.0 saved the old default bin "Pinterest"; files now go to the project root by default.
+  if (!saved.settingsVersion && saved.binName === 'Pinterest') saved.binName = '';
+  return Object.assign({}, DEFAULTS, saved, { settingsVersion: 2 });
 }
 
 function save(settings) {
