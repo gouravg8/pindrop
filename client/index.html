@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Pinterest Downloader</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="top">
+    <form id="searchForm" class="search" autocomplete="off">
+      <svg class="search-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg>
+      <input id="q" type="search" placeholder="Search Pinterest" spellcheck="false" />
+    </form>
+    <button id="settingsBtn" class="icon-btn" title="Settings" aria-label="Settings">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h7M12 4h2M2 12h2M7 12h7"/><circle cx="10.5" cy="4" r="1.5"/><circle cx="5.5" cy="12" r="1.5"/></svg>
+    </button>
+  </header>
+
+  <div class="filters" role="tablist">
+    <button data-type="all" role="tab">All</button>
+    <button data-type="video" role="tab">Videos</button>
+    <button data-type="image" role="tab">Images</button>
+    <span class="hint">Hover to fetch · drag to timeline · <b>+</b> inserts at playhead</span>
+  </div>
+
+  <main id="results">
+    <div id="empty" class="empty">
+      <p>Search for videos or images.</p>
+      <p class="muted">Files are saved to your download folder, so you can clear them out later.</p>
+    </div>
+    <div id="grid" class="grid"></div>
+    <div id="sentinel"></div>
+    <div id="loadingMore" class="loading-more" hidden><span class="spinner"></span></div>
+  </main>
+
+  <footer class="status">
+    <span id="status" class="muted"></span>
+    <button id="openFolderBtn" class="link-btn">Open folder</button>
+  </footer>
+
+  <aside id="settings" class="sheet" hidden>
+    <div class="sheet-head">
+      <h2>Settings</h2>
+      <button id="closeSettings" class="icon-btn" aria-label="Close"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+    </div>
+
+    <label class="field">
+      <span>Download folder</span>
+      <div class="row">
+        <input id="setDir" type="text" spellcheck="false" />
+        <button id="browseDir" class="btn">Browse</button>
+      </div>
+    </label>
+
+    <label class="field">
+      <span>When adding with +</span>
+      <select id="setMode">
+        <option value="insert">Insert at playhead (shift clips right)</option>
+        <option value="overwrite">Overwrite at playhead</option>
+      </select>
+    </label>
+
+    <label class="field">
+      <span>Project bin name</span>
+      <input id="setBin" type="text" spellcheck="false" />
+    </label>
+
+    <label class="check">
+      <input id="setPrefetch" type="checkbox" />
+      <span>Start downloading when I hover a result</span>
+    </label>
+
+    <label class="field">
+      <span>ffmpeg path <em class="muted">(optional, for rare stream-only videos)</em></span>
+      <input id="setFfmpeg" type="text" placeholder="C:\ffmpeg\bin\ffmpeg.exe" spellcheck="false" />
+    </label>
+
+    <div class="field">
+      <span>Downloads</span>
+      <div class="row">
+        <span id="setStats" class="muted grow"></span>
+        <button id="clearBtn" class="btn danger">Clear downloads</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <span>Version</span>
+      <div class="row">
+        <span id="setVersion" class="muted grow"></span>
+        <button id="checkUpdateBtn" class="btn">Check for updates</button>
+      </div>
+    </div>
+  </aside>
+
+  <div id="updateModal" class="modal" hidden>
+    <div class="dialog" role="dialog" aria-labelledby="updTitle">
+      <h2 id="updTitle">Update available</h2>
+      <p id="updVersions" class="muted"></p>
+      <pre id="updNotes" class="notes"></pre>
+      <div id="updProgress" class="progress" hidden><div></div></div>
+      <div class="actions">
+        <button id="updSkip" class="link-btn">Skip this version</button>
+        <span class="grow"></span>
+        <button id="updLater" class="btn">Later</button>
+        <button id="updNow" class="btn primary">Update now</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toasts" class="toasts"></div>
+
+  <script src="cep.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

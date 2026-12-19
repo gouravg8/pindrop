@@ -1,0 +1,367 @@
+(function () {
+  'use strict';
+
+  var settingsStore = Host.load('settings');
+  var pinterest = Host.load('pinterest');
+  var updater = Host.load('updater');
+  var settings = settingsStore.load();
+  var downloader = Host.load('downloader').createDownloader(function () { return settings; }, Host.root);
+
+  var $ = function (id) { return document.getElementById(id); };
+  var grid = $('grid');
+  var state = { query: '', type: settings.lastType || 'all', bookmark: null, loading: false, seq: 0, seen: {} };
+
+  // ---------- helpers ----------
+  function toast(msg, kind, ms) {
+    var el = document.createElement('div');
+    el.className = 'toast ' + (kind || '');
+    el.textContent = msg;
+    $('toasts').appendChild(el);
+    setTimeout(function () { el.remove(); }, ms || 3500);
+  }
+
+  function fmtBytes(b) {
+    if (b < 1024 * 1024) return Math.round(b / 1024) + ' KB';
+    if (b < 1024 * 1024 * 1024) return (b / 1024 / 1024).toFixed(1) + ' MB';
+    return (b / 1024 / 1024 / 1024).toFixed(2) + ' GB';
+  }
+
+  function fmtDur(s) {
+    var m = Math.floor(s / 60);
+    var r = s % 60;
+    return m + ':' + (r < 10 ? '0' : '') + r;
+  }
+
+  function saveSettings() { settingsStore.save(settings); refreshStatus(); }
+
+  function refreshStatus() {
+    var s = downloader.stats();
+    var dir = settings.downloadDir.replace(/\\/g, '/').split('/').slice(-2).join('\\');
+    $('status').textContent = s.count + ' file' + (s.count === 1 ? '' : 's') + ' · ' + fmtBytes(s.bytes) + ' in ' + dir;
+    $('status').title = settings.downloadDir;
+    $('setStats').textContent = s.count + ' files, ' + fmtBytes(s.bytes);
+  }
+
+  // ---------- search ----------
+  function setType(t) {
+    state.type = t;
+    settings.lastType = t;
+    settingsStore.save(settings);
+    Array.prototype.forEach.call(document.querySelectorAll('.filters button'), function (b) {
+      b.classList.toggle('active', b.getAttribute('data-type') === t);
+    });
+  }
+
+  function newSearch() {
+    var q = $('q').value.trim();
+    if (!q) return;
+    state.query = q;
+    state.bookmark = null;
+    state.seen = {};
+    state.seq++;
+    grid.innerHTML = '';
+    $('empty').hidden = true;
+    $('results').scrollTop = 0;
+    loadMore(true);
+  }
+
+  function loadMore(first) {
+    if (state.loading || (!first && !state.bookmark)) return;
+    var seq = state.seq;
+    state.loading = true;
+    $('loadingMore').hidden = false;
+    pinterest.search(state.query, state.type, state.bookmark).then(function (res) {
+      if (seq !== state.seq) return;
+      state.bookmark = res.bookmark;
+      var added = 0;
+      res.pins.forEach(function (pin) {
+        if (state.seen[pin.fileKey]) return;
+        state.seen[pin.fileKey] = true;
+        grid.appendChild(renderCard(pin));
+        added++;
+      });
+      if (first && !added && !state.bookmark) {
+        $('empty').hidden = false;
+        $('empty').innerHTML = '<p>No results for “' + escapeHtml(state.query) + '”.</p>';
+      }
+    }).catch(function (e) {
+      if (seq !== state.seq) return;
+      toast('Search failed: ' + e.message, 'error', 6000);
+    }).then(function () {
+      if (seq !== state.seq) return;
+      state.loading = false;
+      $('loadingMore').hidden = true;
+      // Filtering (videos/images only) can leave a short page; keep filling the screen.
+      if (state.bookmark && isNearBottom()) loadMore(false);
+    });
+  }
+
+  function isNearBottom() {
+    var r = $('results');
+    return r.scrollHeight - r.scrollTop - r.clientHeight < 600;
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  // ---------- cards ----------
+  var ICONS = {
+    plus: '<svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg>',
+    state: '<svg class="ring" viewBox="0 0 20 20"><circle class="track" cx="10" cy="10" r="8"/><circle class="bar" cx="10" cy="10" r="8"/></svg>' +
+      '<svg class="tick" viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg>' +
+      '<svg class="bang" viewBox="0 0 16 16"><path d="M8 3.5v6M8 12.5v.01"/></svg>',
+  };
+
+  function renderCard(pin) {
+    var card = document.createElement('div');
+    card.className = 'card';
+    card.draggable = true;
+
+    var media = document.createElement('div');
+    media.className = 'media';
+    media.style.paddingTop = Math.max(50, Math.min(200, pin.aspect * 100)) + '%';
+    media.style.background = pin.color;
+    var img = document.createElement('img');
+    img.loading = 'lazy';
+    img.src = pin.thumb;
+    img.alt = '';
+    media.appendChild(img);
+    card.appendChild(media);
+
+    if (pin.title) {
+      var t = document.createElement('div');
+      t.className = 'title';
+      t.textContent = pin.title;
+      card.appendChild(t);
+    }
+    if (pin.kind === 'video') {
+      var b = document.createElement('span');
+      b.className = 'badge';
+      b.textContent = pin.video.duration ? fmtDur(pin.video.duration) : 'Video';
+      card.appendChild(b);
+    }
+
+    var add = document.createElement('button');
+    add.className = 'add';
+    add.title = 'Download and add at playhead';
+    add.innerHTML = ICONS.plus;
+    card.appendChild(add);
+
+    var st = document.createElement('div');
+    st.className = 'state';
+    st.innerHTML = ICONS.state;
+    card.appendChild(st);
+    var bar = st.querySelector('.bar');
+
+    var localPath = downloader.existing(pin);
+    if (localPath) card.classList.add('ready');
+
+    function setProgress(f) {
+      if (!f) { card.classList.add('indeterminate'); return; }
+      card.classList.remove('indeterminate');
+      bar.style.strokeDashoffset = String(50.27 * (1 - f));
+    }
+
+    function fetchFile() {
+      if (localPath) return Promise.resolve(localPath);
+      card.classList.remove('error');
+      card.classList.add('loading');
+      return downloader.ensure(pin, setProgress).then(function (p) {
+        localPath = p;
+        card.classList.remove('loading', 'indeterminate');
+        card.classList.add('ready');
+        refreshStatus();
+        return p;
+      }, function (e) {
+        card.classList.remove('loading', 'indeterminate');
+        card.classList.add('error');
+        st.title = e.message;
+        throw e;
+      });
+    }
+
+    // Hover: prefetch after a short pause, and preview videos.
+    var hoverTimer = null;
+    var preview = null;
+    card.addEventListener('mouseenter', function () {
+      if (settings.prefetchOnHover && !localPath) {
+        hoverTimer = setTimeout(function () { fetchFile().catch(function () {}); }, 250);
+      }
+      if (pin.kind === 'video' && !preview) {
+        var src = localPath ? 'file:///' + localPath.replace(/\\/g, '/') : pin.video.mp4[0];
+        if (src) {
+          preview = document.createElement('video');
+          preview.muted = true;
+          preview.loop = true;
+          preview.autoplay = true;
+          preview.playsInline = true;
+          preview.src = src;
+          preview.onerror = function () { if (preview) { preview.remove(); preview = null; } };
+          media.appendChild(preview);
+        }
+      }
+    });
+    card.addEventListener('mouseleave', function () {
+      clearTimeout(hoverTimer);
+      if (preview) { preview.pause(); preview.removeAttribute('src'); preview.remove(); preview = null; }
+    });
+
+    // Drag out to Premiere: the file must already exist when the drag starts.
+    card.addEventListener('dragstart', function (e) {
+      if (!localPath) {
+        e.preventDefault();
+        if (!card.classList.contains('loading')) {
+          toast('Downloading… drag again once the ✓ appears.');
+          fetchFile().catch(function (err) { toast(err.message, 'error', 6000); });
+        }
+        return;
+      }
+      var winPath = localPath;
+      e.dataTransfer.effectAllowed = 'copy';
+      e.dataTransfer.setData('com.adobe.cep.dnd.file.0', winPath);
+      e.dataTransfer.setData('text/uri-list', 'file:///' + winPath.replace(/\\/g, '/'));
+      e.dataTransfer.setDragImage(img, 20, 20);
+    });
+
+    function addToTimeline() {
+      fetchFile().then(function (p) {
+        return Host.evalScript('PDL.importAndPlace(' + JSON.stringify(p) + ',' +
+          JSON.stringify(settings.binName || 'Pinterest') + ',' + JSON.stringify(settings.placeMode) + ',true)');
+      }).then(function (res) {
+        if (res.indexOf('OK') === 0) toast('Added to timeline', 'ok', 1800);
+        else toast(res.replace(/^ERR\|/, '') || 'Premiere did not respond', 'error', 6000);
+      }).catch(function (e) { toast(e.message, 'error', 6000); });
+    }
+
+    add.addEventListener('click', function (e) { e.stopPropagation(); addToTimeline(); });
+    card.addEventListener('dblclick', addToTimeline);
+    return card;
+  }
+
+  // ---------- settings ----------
+  function openSettings() {
+    $('setDir').value = settings.downloadDir;
+    $('setMode').value = settings.placeMode;
+    $('setBin').value = settings.binName;
+    $('setPrefetch').checked = !!settings.prefetchOnHover;
+    $('setFfmpeg').value = settings.ffmpegPath;
+    try { $('setVersion').textContent = 'v' + updater.installedVersion(Host.root); } catch (e) {}
+    refreshStatus();
+    $('settings').hidden = false;
+  }
+
+  function bindSettings() {
+    $('settingsBtn').onclick = openSettings;
+    $('closeSettings').onclick = function () { $('settings').hidden = true; };
+    $('setDir').onchange = function () {
+      var v = this.value.trim();
+      if (v) { settings.downloadDir = v; saveSettings(); }
+    };
+    $('browseDir').onclick = function () {
+      var picked = Host.pickFolder('Choose download folder', settings.downloadDir);
+      if (picked) { settings.downloadDir = picked; $('setDir').value = picked; saveSettings(); }
+    };
+    $('setMode').onchange = function () { settings.placeMode = this.value; saveSettings(); };
+    $('setBin').onchange = function () { settings.binName = this.value.trim() || 'Pinterest'; saveSettings(); };
+    $('setPrefetch').onchange = function () { settings.prefetchOnHover = this.checked; saveSettings(); };
+    $('setFfmpeg').onchange = function () { settings.ffmpegPath = this.value.trim(); saveSettings(); };
+    $('clearBtn').onclick = function () {
+      var s = downloader.stats();
+      if (!s.count) return toast('Nothing to clear.');
+      if (!window.confirm('Delete ' + s.count + ' downloaded files (' + fmtBytes(s.bytes) + ')?\n\n' +
+        'Clips that use them will show as Media Offline in your projects.')) return;
+      var n = downloader.clear();
+      Array.prototype.forEach.call(grid.querySelectorAll('.card.ready'), function (c) { c.classList.remove('ready'); });
+      refreshStatus();
+      toast('Deleted ' + n + ' files.', 'ok');
+      // Cards cache their local path; re-run the search so they re-check the disk.
+      if (state.query) newSearch();
+    };
+    $('checkUpdateBtn').onclick = function () { checkForUpdate(true); };
+    $('openFolderBtn').onclick = function () { Host.openFolder(downloader.dir()); };
+  }
+
+  // ---------- updates ----------
+  var pendingUpdate = null;
+
+  function checkForUpdate(manual) {
+    if (manual) $('checkUpdateBtn').disabled = true;
+    updater.check(Host.root).then(function (info) {
+      if (!info.available) {
+        if (manual) toast('You have the latest version (v' + info.current + ').', 'ok');
+        return;
+      }
+      if (!manual && settings.skippedVersion === info.latest) return;
+      showUpdate(info);
+    }).catch(function (e) {
+      if (manual) toast('Could not check for updates: ' + e.message, 'error', 6000);
+    }).then(function () { $('checkUpdateBtn').disabled = false; });
+  }
+
+  function showUpdate(info) {
+    pendingUpdate = info;
+    $('updVersions').textContent = 'v' + info.current + ' → v' + info.latest;
+    $('updNotes').textContent = info.notes.trim();
+    $('updProgress').hidden = true;
+    $('updNow').disabled = false;
+    $('updNow').textContent = 'Update now';
+    $('updateModal').hidden = false;
+  }
+
+  function bindUpdate() {
+    $('updLater').onclick = function () { $('updateModal').hidden = true; };
+    $('updSkip').onclick = function () {
+      settings.skippedVersion = pendingUpdate.latest;
+      settingsStore.save(settings);
+      $('updateModal').hidden = true;
+    };
+    $('updNow').onclick = function () {
+      var btn = this;
+      btn.disabled = true;
+      btn.textContent = 'Updating…';
+      $('updLater').disabled = true;
+      $('updProgress').hidden = false;
+      var fill = $('updProgress').firstElementChild;
+      updater.install(pendingUpdate, Host.root, function (f) { fill.style.width = Math.round(f * 100) + '%'; })
+        .then(function (v) {
+          fill.style.width = '100%';
+          btn.textContent = 'Updated to v' + v;
+          setTimeout(function () { location.reload(); }, 700);
+        })
+        .catch(function (e) {
+          btn.disabled = false;
+          btn.textContent = 'Retry';
+          $('updLater').disabled = false;
+          toast('Update failed: ' + e.message, 'error', 8000);
+        });
+    };
+  }
+
+  // ---------- boot ----------
+  function init() {
+    setType(state.type);
+    Array.prototype.forEach.call(document.querySelectorAll('.filters button'), function (b) {
+      b.onclick = function () {
+        setType(b.getAttribute('data-type'));
+        if (state.query) newSearch();
+      };
+    });
+    $('searchForm').onsubmit = function (e) { e.preventDefault(); newSearch(); };
+    new IntersectionObserver(function (entries) {
+      if (entries[0].isIntersecting && state.query) loadMore(false);
+    }, { root: $('results'), rootMargin: '600px' }).observe($('sentinel'));
+
+    bindSettings();
+    bindUpdate();
+    refreshStatus();
+    $('q').focus();
+
+    if (Host.inPremiere) Host.loadHostScript();
+    setTimeout(function () { checkForUpdate(false); }, 1500);
+  }
+
+  init();
+})();
