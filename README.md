@@ -1,8 +1,9 @@
 # Pinterest Downloader for Premiere Pro
 
-A Premiere Pro panel (Windows, Premiere 2022 and later, tested for 2025 and 2026) that searches Pinterest for videos and images and puts them on your timeline.
+A Premiere Pro panel (Windows, Premiere 2022 and later, built for 2025 and 2026) that searches Pinterest for videos and images and puts them on your timeline.
 
 - **Search** with All, Videos or Images filters and infinite scroll. Videos preview when you hover.
+- **Filter by shape**: Any, Horizontal or Vertical, combined with the media type (for example, horizontal videos only). Horizontal quietly adds "horizontal" to the search, because about 9 in 10 Pinterest results are vertical. Both filters keep only results with the exact shape.
 - **Hover** a result and it starts downloading. A ring shows progress, and ✓ means the file is ready.
 - **Drag** a ready result onto the timeline. Or click **+** (or double-click) to download it and insert it at the playhead on the targeted video track, in a `Pinterest` bin.
 - **Files** go to `Downloads\PinterestDownloader\` as `pin_<hash>.mp4/.jpg`. A pin is never downloaded twice. Settings → **Clear downloads** removes only these `pin_*` files.

@@ -16,21 +16,32 @@
     </button>
   </header>
 
-  <div class="filters" role="tablist">
-    <button data-type="all" role="tab">All</button>
-    <button data-type="video" role="tab">Videos</button>
-    <button data-type="image" role="tab">Images</button>
-    <span class="hint">Hover to fetch · drag to timeline · <b>+</b> inserts at playhead</span>
+  <div class="filters">
+    <div class="seg" id="typeFilter" role="radiogroup" aria-label="Media type">
+      <button data-value="all" role="radio">All</button>
+      <button data-value="video" role="radio">Videos</button>
+      <button data-value="image" role="radio">Images</button>
+    </div>
+    <div class="seg" id="orientFilter" role="radiogroup" aria-label="Orientation">
+      <button data-value="any" role="radio" title="Any shape">Any</button>
+      <button data-value="horizontal" role="radio" title="Horizontal (wider than tall)">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="4" width="13" height="8" rx="1.5"/></svg><span>Horizontal</span>
+      </button>
+      <button data-value="vertical" role="radio" title="Vertical (taller than wide)">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="1.5" width="8" height="13" rx="1.5"/></svg><span>Vertical</span>
+      </button>
+    </div>
   </div>
 
   <main id="results">
     <div id="empty" class="empty">
       <p>Search for videos or images.</p>
-      <p class="muted">Files are saved to your download folder, so you can clear them out later.</p>
+      <p class="muted">Hover a result to download it, then drag it to the timeline.<br />Or click <b>+</b> to insert it at the playhead.</p>
     </div>
     <div id="grid" class="grid"></div>
     <div id="sentinel"></div>
     <div id="loadingMore" class="loading-more" hidden><span class="spinner"></span></div>
+    <p id="endNote" class="end-note muted" hidden></p>
   </main>
 
   <footer class="status">

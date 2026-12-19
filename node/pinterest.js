@@ -57,13 +57,20 @@ function normalize(p) {
     }
   }
 
+  // Orientation from the real media size: video dimensions, else the original image.
+  const w = (video && video.width) || (img.orig && img.orig.width) || 0;
+  const h = (video && video.height) || (img.orig && img.orig.height) || 0;
+  const ratio = w && h ? h / w : 1;
+  const orientation = ratio < 0.95 ? 'horizontal' : ratio > 1.05 ? 'vertical' : 'square';
+
   return {
     id: String(p.id),
     title: (p.grid_title || p.title || p.seo_alt_text || p.auto_alt_text || '').trim(),
     kind: video ? 'video' : 'image',
     thumb: thumb,
     color: p.dominant_color || '#333',
-    aspect: img['236x'] && img['236x'].width ? img['236x'].height / img['236x'].width : 1,
+    aspect: img['236x'] && img['236x'].width ? img['236x'].height / img['236x'].width : ratio,
+    orientation: orientation,
     image: orig,
     video: video,
     // Stable file key: the media hash, so the same pin is never downloaded twice.
@@ -71,8 +78,19 @@ function normalize(p) {
   };
 }
 
-// type: 'all' | 'video' | 'image'. Returns { pins, bookmark } — pass bookmark back for the next page.
-async function search(query, type, bookmark) {
+// Most Pinterest results are vertical (about 9 in 10). Adding "horizontal" to the query
+// makes 85-99% of results horizontal, so the strict filter below has plenty to keep.
+const WIDE_WORDS = /\b(horizontal|landscape|widescreen|16[:x]9)\b/i;
+
+function effectiveQuery(query, orientation) {
+  if (orientation === 'horizontal' && !WIDE_WORDS.test(query)) return query + ' horizontal';
+  return query;
+}
+
+// type: 'all' | 'video' | 'image'; orientation: 'any' | 'horizontal' | 'vertical'.
+// Returns { pins, bookmark, scanned } — pass bookmark back for the next page.
+async function search(query, type, bookmark, orientation) {
+  query = effectiveQuery(query, orientation);
   const scope = type === 'video' ? 'videos' : 'pins';
   const options = { query: query, scope: scope, page_size: 25, redux_normalize_feed: true };
   if (bookmark) options.bookmarks = [bookmark];
@@ -96,13 +114,16 @@ async function search(query, type, bookmark) {
   let pins = raw.map(normalize).filter(Boolean);
   if (type === 'video') pins = pins.filter(function (p) { return p.kind === 'video'; });
   if (type === 'image') pins = pins.filter(function (p) { return p.kind === 'image'; });
+  if (orientation === 'horizontal' || orientation === 'vertical') {
+    pins = pins.filter(function (p) { return p.orientation === orientation; });
+  }
 
   let next = rr.bookmark || null;
   if (!next && json.resource && json.resource.options && json.resource.options.bookmarks) {
     next = json.resource.options.bookmarks[0];
   }
   if (next === '-end-') next = null;
-  return { pins: pins, bookmark: next };
+  return { pins: pins, bookmark: next, scanned: raw.length };
 }
 
 module.exports = { search: search, normalize: normalize };

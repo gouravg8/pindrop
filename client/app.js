@@ -9,7 +9,12 @@
 
   var $ = function (id) { return document.getElementById(id); };
   var grid = $('grid');
-  var state = { query: '', type: settings.lastType || 'all', bookmark: null, loading: false, seq: 0, seen: {} };
+  var state = {
+    query: '', type: settings.lastType || 'all', orientation: settings.lastOrientation || 'any',
+    bookmark: null, loading: false, seq: 0, seen: {}, shown: 0, dryPages: 0,
+  };
+  // Stop auto-fetching after this many pages in a row that add nothing to the grid.
+  var MAX_DRY_PAGES = 4;
 
   // ---------- helpers ----------
   function toast(msg, kind, ms) {
@@ -43,13 +48,31 @@
   }
 
   // ---------- search ----------
+  function markActive(groupId, value) {
+    Array.prototype.forEach.call(document.querySelectorAll('#' + groupId + ' button'), function (b) {
+      var on = b.getAttribute('data-value') === value;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-checked', on ? 'true' : 'false');
+    });
+  }
+
   function setType(t) {
     state.type = t;
     settings.lastType = t;
     settingsStore.save(settings);
-    Array.prototype.forEach.call(document.querySelectorAll('.filters button'), function (b) {
-      b.classList.toggle('active', b.getAttribute('data-type') === t);
-    });
+    markActive('typeFilter', t);
+  }
+
+  function setOrientation(o) {
+    state.orientation = o;
+    settings.lastOrientation = o;
+    settingsStore.save(settings);
+    markActive('orientFilter', o);
+  }
+
+  function filterLabel() {
+    var kind = { all: 'results', video: 'videos', image: 'images' }[state.type];
+    return state.orientation === 'any' ? kind : state.orientation + ' ' + kind;
   }
 
   function newSearch() {
@@ -58,9 +81,12 @@
     state.query = q;
     state.bookmark = null;
     state.seen = {};
+    state.shown = 0;
+    state.dryPages = 0;
     state.seq++;
     grid.innerHTML = '';
     $('empty').hidden = true;
+    $('endNote').hidden = true;
     $('results').scrollTop = 0;
     loadMore(true);
   }
@@ -70,7 +96,8 @@
     var seq = state.seq;
     state.loading = true;
     $('loadingMore').hidden = false;
-    pinterest.search(state.query, state.type, state.bookmark).then(function (res) {
+    $('endNote').hidden = true;
+    pinterest.search(state.query, state.type, state.bookmark, state.orientation).then(function (res) {
       if (seq !== state.seq) return;
       state.bookmark = res.bookmark;
       var added = 0;
@@ -80,19 +107,32 @@
         grid.appendChild(renderCard(pin));
         added++;
       });
-      if (first && !added && !state.bookmark) {
-        $('empty').hidden = false;
-        $('empty').innerHTML = '<p>No results for “' + escapeHtml(state.query) + '”.</p>';
-      }
+      state.shown += added;
+      state.dryPages = added ? 0 : state.dryPages + 1;
     }).catch(function (e) {
       if (seq !== state.seq) return;
+      state.bookmark = null;
       toast('Search failed: ' + e.message, 'error', 6000);
     }).then(function () {
       if (seq !== state.seq) return;
       state.loading = false;
       $('loadingMore').hidden = true;
-      // Filtering (videos/images only) can leave a short page; keep filling the screen.
-      if (state.bookmark && isNearBottom()) loadMore(false);
+      // Filters can leave a page short, so keep filling the screen, but give up after a
+      // few pages in a row with no matches rather than paging through Pinterest forever.
+      var gaveUp = state.dryPages >= MAX_DRY_PAGES;
+      if (state.bookmark && !gaveUp) {
+        if (isNearBottom()) loadMore(false);
+        return;
+      }
+      if (!state.shown) {
+        $('empty').hidden = false;
+        $('empty').innerHTML = '<p>No ' + escapeHtml(filterLabel()) + ' for “' + escapeHtml(state.query) + '”.</p>' +
+          (state.orientation !== 'any' || state.type !== 'all'
+            ? '<p class="muted">Try another search, or loosen the filters.</p>' : '');
+      } else {
+        $('endNote').textContent = gaveUp ? 'No more ' + filterLabel() + ' found for this search.' : 'End of results.';
+        $('endNote').hidden = false;
+      }
     });
   }
 
@@ -343,11 +383,15 @@
   // ---------- boot ----------
   function init() {
     setType(state.type);
-    Array.prototype.forEach.call(document.querySelectorAll('.filters button'), function (b) {
-      b.onclick = function () {
-        setType(b.getAttribute('data-type'));
-        if (state.query) newSearch();
-      };
+    setOrientation(state.orientation);
+    [['typeFilter', setType], ['orientFilter', setOrientation]].forEach(function (g) {
+      Array.prototype.forEach.call(document.querySelectorAll('#' + g[0] + ' button'), function (b) {
+        b.onclick = function () {
+          if (b.classList.contains('active')) return;
+          g[1](b.getAttribute('data-value'));
+          if (state.query) newSearch();
+        };
+      });
     });
     $('searchForm').onsubmit = function (e) { e.preventDefault(); newSearch(); };
     new IntersectionObserver(function (entries) {

@@ -17,6 +17,7 @@ const DEFAULTS = {
   ffmpegPath: '', // optional; only needed for videos without a direct MP4
   skippedVersion: '',
   lastType: 'all',
+  lastOrientation: 'any',
 };
 
 function load() {
